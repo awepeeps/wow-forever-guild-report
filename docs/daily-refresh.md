@@ -55,6 +55,20 @@ On Linux with systemd, save these files under `~/.config/systemd/user/`. Adjust 
 working directory and executable paths for your machine. No credentials belong
 in either unit. Bun 1.4.5, `just`, and `flock` must be on the service's PATH.
 
+User services do not inherit the login shell's PATH, and tool managers such as
+mise, asdf, and volta keep `just` and `bun` outside `/usr/bin`. Resolve both
+before writing the unit:
+
+```sh
+command -v just bun flock
+```
+
+A wrong `ExecStart` fails with `status=203/EXEC` before the recipe runs while
+the timer keeps firing, so the workbook can go stale with no visible error. Put
+the directory holding the resolved binaries on the service PATH and use the
+resolved `just` path. This example assumes mise shims; substitute your machine's
+paths, keeping PATH and ExecStart consistent:
+
 ```ini
 # wow-forever-refresh.service
 [Unit]
@@ -63,13 +77,16 @@ Description=Refresh and publish the WoW Forever guild report
 [Service]
 Type=oneshot
 WorkingDirectory=%h/projects/deathpie/awepeeps/wow-forever-guild-report
-Environment=PATH=/usr/local/bin:/usr/bin:/bin
+Environment=PATH=%h/.local/share/mise/shims:/usr/local/bin:%h/.local/bin:/usr/bin:/bin
 UMask=0077
-ExecStart=/usr/bin/just daily
+ExecStart=%h/.local/share/mise/shims/just daily
 SuccessExitStatus=2 75
 TimeoutStartSec=2h
 Restart=no
 ```
+
+`just` runs `bun`, so both must resolve; an absolute path for `just` alone is
+not enough.
 
 ```ini
 # wow-forever-refresh.timer
@@ -96,12 +113,51 @@ systemctl --user enable --now wow-forever-refresh.timer
 systemctl --user list-timers wow-forever-refresh.timer
 ```
 
+Start one run and confirm it actually executed; a timer that lists a next run
+proves nothing about the unit:
+
+```sh
+systemctl --user start wow-forever-refresh.service
+systemctl --user status wow-forever-refresh.service
+journalctl --user -u wow-forever-refresh.service -n 30 --no-pager
+```
+
+The run should finish with exit 0, exit 2 for labelled partial data, or exit 75
+when another daily run holds the lock. `203/EXEC` or "Unable to locate
+executable" means PATH or ExecStart is wrong: fix the unit, run
+`systemctl --user daemon-reload`, and start it again. Recheck after changing how
+`just` or `bun` is installed.
+
 The explicit timezone follows Eastern daylight-saving changes. A user manager
 with linger enabled runs while logged out (`loginctl show-user "$USER" -p Linger`).
 `Persistent=true` catches missed runs when the user manager starts or the machine
 resumes; it does not power on or wake the machine. Network or secret-provider
-failures stop the run; there is no automatic service restart. Local journald
-records failures, but no external failure notification is configured.
+failures stop the run; there is no automatic service restart.
+
+### Failure visibility
+
+As of this revision the repository ships no notification integration: local
+journald is the only record of a failed run. That is enough for a hands-on
+checkout, but not for an unattended one. A unit whose `ExecStart` cannot resolve
+fails with `203/EXEC` on every scheduled run while the timer still reports a next
+run, so the workbook can stay stale until someone opens it. Verify the first run
+after install and after changing how `just` or `bun` is installed, as above.
+
+Ideas for closing that gap, not implemented here:
+
+- Add `OnFailure=` on the service, pointing at a small notifier unit that reads
+  `SERVICE_RESULT`, `EXIT_CODE`, and `EXIT_STATUS`. Keep the payload to those
+  values and the unit name; never include roster, Discord, or credential data.
+- Prefer a dead-man switch over a failure-only alert. Give a cron-style
+  Healthchecks check the same daily schedule and ping it after a successful
+  publication (for example `ExecStartPost=`), with the notifier calling
+  `<ping-url>/fail` on error. A failure-only alert misses the case where nothing
+  ran at all, which is exactly what a broken `ExecStart` produces.
+- Treat desktop `notify-send` as best-effort at most. A headless or remote user
+  manager has no `org.freedesktop.Notifications` server on the bus, so the
+  notification is dropped silently.
+- Check URLs, webhooks, and API keys are machine settings. Keep them in private
+  files or a secret provider, not in the unit templates committed here.
 
 To change the schedule, edit the installed timer's `OnCalendar`, run
 `systemctl --user daemon-reload`, restart `wow-forever-refresh.timer`, and check
