@@ -132,8 +132,32 @@ The explicit timezone follows Eastern daylight-saving changes. A user manager
 with linger enabled runs while logged out (`loginctl show-user "$USER" -p Linger`).
 `Persistent=true` catches missed runs when the user manager starts or the machine
 resumes; it does not power on or wake the machine. Network or secret-provider
-failures stop the run; there is no automatic service restart. Local journald
-records failures, but no external failure notification is configured.
+failures stop the run; there is no automatic service restart.
+
+### Failure visibility
+
+As of this revision the repository ships no notification integration: local
+journald is the only record of a failed run. That is enough for a hands-on
+checkout, but not for an unattended one. A unit whose `ExecStart` cannot resolve
+fails with `203/EXEC` on every scheduled run while the timer still reports a next
+run, so the workbook can stay stale until someone opens it. Verify the first run
+after install and after changing how `just` or `bun` is installed, as above.
+
+Ideas for closing that gap, not implemented here:
+
+- Add `OnFailure=` on the service, pointing at a small notifier unit that reads
+  `SERVICE_RESULT`, `EXIT_CODE`, and `EXIT_STATUS`. Keep the payload to those
+  values and the unit name; never include roster, Discord, or credential data.
+- Prefer a dead-man switch over a failure-only alert. Give a cron-style
+  Healthchecks check the same daily schedule and ping it after a successful
+  publication (for example `ExecStartPost=`), with the notifier calling
+  `<ping-url>/fail` on error. A failure-only alert misses the case where nothing
+  ran at all, which is exactly what a broken `ExecStart` produces.
+- Treat desktop `notify-send` as best-effort at most. A headless or remote user
+  manager has no `org.freedesktop.Notifications` server on the bus, so the
+  notification is dropped silently.
+- Check URLs, webhooks, and API keys are machine settings. Keep them in private
+  files or a secret provider, not in the unit templates committed here.
 
 To change the schedule, edit the installed timer's `OnCalendar`, run
 `systemctl --user daemon-reload`, restart `wow-forever-refresh.timer`, and check
