@@ -15,7 +15,7 @@ OpenBao provisioning, private addresses and identity credentials belong to the h
 
 Each key is its own entry holding one `value` field. `GOOGLE_SERVICE_ACCOUNT_JSON` is the service-account key as compact one-line JSON. It takes precedence over `GOOGLE_SERVICE_ACCOUNT_FILE`, so no key file needs to exist on disk.
 
-The app only reads. A read-only AppRole limited to this path is preferred. The current machine uses its existing homelab machine identity, which can reach more than this path.
+The app only reads. It signs in with its own AppRole, which can read this project and nothing else and cannot write. The login lasts one year; the homelab project renews it.
 
 ## Opting in on a machine
 
