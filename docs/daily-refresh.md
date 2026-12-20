@@ -5,7 +5,7 @@ Google spreadsheet. Use it only after authorizing recurring publication. It does
 not rename the spreadsheet, change sharing, pull code, or install dependencies.
 Run `just install`, `just tools`, and `just check` when deploying reviewed updates.
 It uses the same Varlock configuration as `just refresh` and `just sheets`; see
-[Infisical setup](infisical.md). Keep the checkout and credentials on this machine.
+[OpenBao setup](openbao.md). Keep the checkout and credentials on this machine.
 
 ## Repository changes and machine setup
 

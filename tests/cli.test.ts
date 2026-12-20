@@ -40,10 +40,9 @@ async function run(
           GOOGLE_SERVICE_ACCOUNT_FILE: "",
           GOOGLE_SERVICE_ACCOUNT_JSON: "",
           GOOGLE_SPREADSHEET_ID: "",
-          INFISICAL_SITE_URL: "",
-          INFISICAL_PROJECT_ID: "",
-          INFISICAL_CLIENT_ID: "",
-          INFISICAL_CLIENT_SECRET: "",
+          OPENBAO_URL: "",
+          OPENBAO_ROLE_ID: "",
+          OPENBAO_SECRET_ID: "",
           DISCORD_MAP_FILE: "",
           ...environment,
         }).filter(([, value]) => value !== undefined),
@@ -286,8 +285,8 @@ test("real import ignores Notes, creates sibling map, and refuses an overwrite",
   }
 }, 30_000);
 
-test("an unreachable Infisical source fails closed without starting the app or echoing bootstrap secrets", async () => {
-  const directory = await mkdtemp(join(tmpdir(), "roster-infisical-"));
+test("an unreachable OpenBao source fails closed without starting the app or echoing bootstrap secrets", async () => {
+  const directory = await mkdtemp(join(tmpdir(), "roster-openbao-"));
   try {
     await Bun.write(
       join(directory, ".env.schema"),
@@ -297,11 +296,10 @@ test("an unreachable Infisical source fails closed without starting the app or e
     await Bun.write(
       join(directory, ".env.local"),
       [
-        "INFISICAL_SITE_URL=https://127.0.0.1:9",
-        "INFISICAL_PROJECT_ID=00000000-0000-0000-0000-000000000000",
-        "INFISICAL_CLIENT_ID=test-client-id",
-        `INFISICAL_CLIENT_SECRET=${bootstrapSecret}`,
-        "BLIZZARD_CLIENT_ID=infisical()",
+        "OPENBAO_URL=https://127.0.0.1:9",
+        "OPENBAO_ROLE_ID=test-role-id",
+        `OPENBAO_SECRET_ID=${bootstrapSecret}`,
+        'BLIZZARD_CLIENT_ID=vaultSecret("BLIZZARD_CLIENT_ID#value")',
         "BLIZZARD_CLIENT_SECRET=local-value-must-not-be-used",
         "",
       ].join("\n"),
@@ -311,10 +309,9 @@ test("an unreachable Infisical source fails closed without starting the app or e
       directory,
       ["export", "--config", join(root, "examples/roster.json"), "--out", out],
       {
-        INFISICAL_SITE_URL: undefined,
-        INFISICAL_PROJECT_ID: undefined,
-        INFISICAL_CLIENT_ID: undefined,
-        INFISICAL_CLIENT_SECRET: undefined,
+        OPENBAO_URL: undefined,
+        OPENBAO_ROLE_ID: undefined,
+        OPENBAO_SECRET_ID: undefined,
         BLIZZARD_CLIENT_ID: undefined,
         BLIZZARD_CLIENT_SECRET: undefined,
       },
