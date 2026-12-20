@@ -17,10 +17,7 @@ const classColors: Record<string, string> = {
 };
 
 export type DisplayApiStatus =
-  | "Complete"
-  | "Unavailable"
-  | "Incomplete"
-  | "Manual";
+  "Complete" | "Unavailable" | "Incomplete" | "Manual";
 export function displayApiStatus(
   statuses: readonly ("manual" | "ok" | "unavailable" | "error")[],
   retained = false,
