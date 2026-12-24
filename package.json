@@ -5,9 +5,9 @@
   "type": "module",
   "description": "API-driven WoW Forever profession roster workbooks",
   "engines": {
-    "bun": ">=1.4.5"
+    "bun": ">=1.5.0"
   },
-  "packageManager": "bun@1.4.5",
+  "packageManager": "bun@1.5.0",
   "scripts": {
     "cli": "varlock run -- bun src/cli.ts",
     "lint": "biome check .",
@@ -26,7 +26,7 @@
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.11",
-    "@types/bun": "1.4.5",
+    "@types/bun": "1.5.0",
     "typescript": "7.0.2"
   }
 }
