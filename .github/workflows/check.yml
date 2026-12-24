@@ -31,6 +31,10 @@ jobs:
       - name: Run the required checks
         run: just check
 
+      - name: Audit dependencies
+        if: github.event_name == 'schedule'
+        run: mise exec -- bun audit
+
       # The required checks are the recipes the hooks run (C5.7). These four
       # only ever run from a hook, so this job is where CI confirms them.
       # `forbidden-files` sees the files this change touches, as the hook sees
