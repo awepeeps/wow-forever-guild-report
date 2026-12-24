@@ -498,9 +498,11 @@ test("Hyjal AH links the crafted item for the configured market in Sheets and XL
   const rels = strFromU8(
     files["xl/worksheets/_rels/sheet3.xml.rels"] ?? new Uint8Array(),
   );
-  const rel = rels.match(
-    new RegExp(`Id="(link\\d+)"[^>]*Target="${url.replaceAll(".", "\\.")}"`),
+  // Compared as a string: a URL is never turned into a regular expression.
+  const rel = [...rels.matchAll(/Id="(link\d+)"[^>]*Target="([^"]*)"/g)].find(
+    (match) => match[2] === url,
   )?.[1];
+  expect(rel).toBeDefined();
   const sheet = strFromU8(
     files["xl/worksheets/sheet3.xml"] ?? new Uint8Array(),
   );
