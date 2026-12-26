@@ -207,7 +207,8 @@ when a live file was changed and the change is not in the commit; `--fetch <dir>
 it runs `bun install --frozen-lockfile` there and records the commit in `.deployed-commit`.
 
 First switch of an existing clone, with `git status --porcelain` empty: `git rev-parse HEAD > .deployed-commit`, then move
-`.git` out of the folder. To undo, move it back and run `git checkout -- .`. Check with `just --dry-run daily`.
+`.git` out of the folder. Check with `just --dry-run daily`. To go back to older code, deploy the older commit. To make the
+folder a clone again, move `.git` back; do not `git checkout` or `git reset --hard` there before copying out live changes.
 
 ## Configuration and secret management
 

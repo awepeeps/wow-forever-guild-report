@@ -6,13 +6,15 @@ import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  readlinkSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 
-const SCRIPT = resolve(import.meta.dir, "deploy.ts");
+const SCRIPT = resolve(import.meta.dir, "../scripts/deploy.ts");
 const roots: string[] = [];
 const cleanEnv = {
   ...process.env,
@@ -291,4 +293,53 @@ test("refuses remote paths with unsafe characters before any ssh", () => {
   expect(read(target, ".deployed-commit").trim()).toBe(
     git(repo, "rev-parse", "HEAD"),
   );
+}, 20_000);
+
+test("blocks on a live symlink retarget", () => {
+  const { repo, target } = fixture();
+  symlinkSync("app.txt", join(repo, "link"));
+  commit(repo, "link", {});
+  expect(deploy(repo, target).code).toBe(0);
+  rmSync(join(repo, "link"));
+  symlinkSync("old.txt", join(repo, "link"));
+  commit(repo, "retarget", {});
+  rmSync(join(target, "link"));
+  symlinkSync("elsewhere", join(target, "link"));
+  const result = deploy(repo, target);
+  expect(result.code).toBe(1);
+  expect(result.out.split("\n")).toContain("link");
+  expect(readlinkSync(join(target, "link"))).toBe("elsewhere");
+}, 20_000);
+
+test("a leftover rsync staging folder does not block", () => {
+  const { repo, target } = fixture();
+  commit(repo, "c2", { "app.txt": "two\n" });
+  write(target, ".~tmp~/app.txt", "half\n");
+  expect(deploy(repo, target).code).toBe(0);
+}, 20_000);
+
+test("a fix deploys after a partial failure, and a live edit still blocks", () => {
+  const { repo, target } = fixture();
+  const c2 = commit(repo, "c2", { "app.txt": "two\n" });
+  write(target, "app.txt", "two\n");
+  write(target, ".deploy-attempts", `${c2}\n`);
+  commit(repo, "c3", { "app.txt": "three\n" });
+  write(target, "old.txt", "live edit\n");
+  commit(repo, "c4", { "old.txt": "new\n" });
+  const blocked = deploy(repo, target);
+  expect(blocked.code).toBe(1);
+  expect(blocked.out.split("\n")).toContain("old.txt");
+  expect(blocked.out.split("\n")).not.toContain("app.txt");
+  write(target, "old.txt", "old\n");
+  expect(deploy(repo, target).code).toBe(0);
+  expect(read(target, "app.txt")).toBe("three\n");
+  expect(existsSync(join(target, ".deploy-attempts"))).toBe(false);
+}, 20_000);
+
+test("never replaces a jar already there", () => {
+  const { repo, target } = fixture();
+  write(repo, "artifacts/a.jar", "from the clone\n");
+  write(target, "artifacts/a.jar", "live\n");
+  expect(deploy(repo, target).code).toBe(0);
+  expect(read(target, "artifacts/a.jar")).toBe("live\n");
 }, 20_000);

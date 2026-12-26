@@ -23,6 +23,9 @@ const EXCLUDES = [
   "--exclude=/output/",
   "--exclude=/data/",
   "--exclude=/.reset-state/",
+  "--exclude=.~tmp~/",
+  "--exclude=/.worktrees/",
+  "--exclude=/.deploy-attempts",
 ];
 type Target =
   | { kind: "local"; path: string }
@@ -128,6 +131,22 @@ function readDeployed(target: Target) {
   return sha;
 }
 
+// Commits a failed deploy may have partly copied: their files are not live edits.
+function readAttempts(target: Target) {
+  const read = shell(
+    target,
+    `cat -- ${shellQuote(joinPath(target.path, ".deploy-attempts"))}`,
+  );
+  if (read.status !== 0) return [];
+  return out(read)
+    .split("\n")
+    .filter(
+      (sha) =>
+        /^[0-9a-f]{40}$/.test(sha) &&
+        git(["cat-file", "-e", `${sha}^{commit}`]).status === 0,
+    );
+}
+
 function extract(commit: string, dir: string, archive: string) {
   mkdirSync(dir, { recursive: true, mode: 0o700 });
   const made = git(["archive", "--format=tar", `--output=${archive}`, commit]);
@@ -141,7 +160,11 @@ function parseItemized(text: string) {
   const changed = new Set<string>();
   for (const line of text.split("\n")) {
     if (line.length <= 12) continue;
-    const path = line.slice(12);
+    // A symlink prints as "name -> source target"; compare and fetch by name.
+    const path =
+      line[1] === "L"
+        ? (line.slice(12).split(" -> ")[0] as string)
+        : line.slice(12);
     if (path.endsWith("/")) continue; // directory entry
     if (line.startsWith("*deleting")) {
       changed.add(path);
@@ -196,7 +219,13 @@ function copyArtifacts(target: Target) {
   const dir = joinPath(target.path, "artifacts");
   if (shell(target, `mkdir -p -- ${shellQuote(dir)}`).status !== 0)
     throw new Error("creating artifacts folder failed");
-  const copied = run("rsync", ["-rlE", "--", ...jars, rsyncDir(target, dir)]);
+  const copied = run("rsync", [
+    "-rlE",
+    "--ignore-existing",
+    "--",
+    ...jars,
+    rsyncDir(target, dir),
+  ]);
   if (copied.status !== 0)
     throw new Error(`copying artifacts failed: ${err(copied)}`);
 }
@@ -286,9 +315,15 @@ function main() {
     extract(commit, newStage, join(temp, "new.tar"));
     const oldChanges = liveChanges(oldStage, target),
       newChanges = liveChanges(newStage, target);
-    const blocking = [...oldChanges]
+    let blocking = [...oldChanges]
       .filter((path) => newChanges.has(path))
       .sort();
+    for (const [index, attempt] of readAttempts(target).entries()) {
+      const stage = join(temp, `attempt-${index}`);
+      extract(attempt, stage, join(temp, `attempt-${index}.tar`));
+      const changes = liveChanges(stage, target);
+      blocking = blocking.filter((path) => changes.has(path));
+    }
     if (blocking.length > 0) {
       console.log(
         "blocked by live changes (differ from deployed and new commit):",
@@ -312,10 +347,15 @@ function main() {
       );
       return;
     }
+    const attempts = shellQuote(joinPath(target.path, ".deploy-attempts"));
+    if (shell(target, `echo ${commit} >> ${attempts}`).status !== 0)
+      throw new Error("writing .deploy-attempts failed");
     deployTree(newStage, target);
     copyArtifacts(target);
     installBunLock(commit, target);
     writeMarker(target, commit);
+    if (shell(target, `rm -f -- ${attempts}`).status !== 0)
+      throw new Error("removing .deploy-attempts failed");
     console.log(`deployed ${oldCommit} -> ${commit}`);
   } finally {
     rmSync(temp, { recursive: true, force: true });
