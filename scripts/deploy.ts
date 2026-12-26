@@ -2,14 +2,7 @@
 // Deploy a commit to a plain folder (no .git): local "/abs/path" or remote
 // "host:path" over ssh/rsync. Usage: bun scripts/deploy.ts [ref] [--check] [--fetch <dir>]
 import { type SpawnSyncOptions, spawnSync } from "node:child_process";
-import {
-  mkdirSync,
-  mkdtempSync,
-  readdirSync,
-  readFileSync,
-  rmSync,
-  writeFileSync,
-} from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
