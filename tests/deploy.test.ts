@@ -16,8 +16,12 @@ import { dirname, join, resolve } from "node:path";
 
 const SCRIPT = resolve(import.meta.dir, "../scripts/deploy.ts");
 const roots: string[] = [];
+// A git hook exports GIT_DIR and friends. Inherited, they would aim every git
+// command below at the real repository instead of the scratch one.
 const cleanEnv = {
-  ...process.env,
+  ...Object.fromEntries(
+    Object.entries(process.env).filter(([name]) => !name.startsWith("GIT_")),
+  ),
   GIT_CONFIG_GLOBAL: "/dev/null",
   GIT_CONFIG_NOSYSTEM: "1",
   GIT_TERMINAL_PROMPT: "0",
