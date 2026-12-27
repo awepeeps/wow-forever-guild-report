@@ -163,10 +163,6 @@ hooks:
 agent-files:
     bun scripts/agent-files.ts
 
-# Send a commit of this repository to a live folder without Git (README, Deploy).
-deploy *args:
-    bun scripts/deploy.ts "$@"
-
 env-check:
     bun x --no-install varlock load
 
