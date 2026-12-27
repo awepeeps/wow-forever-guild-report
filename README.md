@@ -195,20 +195,9 @@ The importer derives candidate slugs from full names; check them against the act
 
 ## Deploy
 
-A machine that only runs the report holds a plain copy, with no clone and no GitHub sign-in. From a clone:
-
-```bash
-DEPLOY_TARGET=<host>:<folder> just deploy --check
-DEPLOY_TARGET=<host>:<folder> just deploy            # origin/main, or add an older commit to roll back
-```
-
-`.env*`, `.local/`, `output/` and `node_modules/` in the live folder are never overwritten or deleted. The deploy refuses
-when a live file was changed and the change is not in the commit; `--fetch <dir>` copies those files out. After copying,
-it runs `bun install --frozen-lockfile` there and records the commit in `.deployed-commit`.
-
-First switch of an existing clone, with `git status --porcelain` empty: `git rev-parse HEAD > .deployed-commit`, then move
-`.git` out of the folder. Check with `just --dry-run daily`. To go back to older code, deploy the older commit. To make the
-folder a clone again, move `.git` back; do not `git checkout` or `git reset --hard` there before copying out live changes.
+A machine that only runs the report holds a plain copy, with no clone and no GitHub sign-in. It is sent from another
+machine by the deploy script in the owner's private server repository, which keeps local data and refuses to overwrite
+live changes.
 
 ## Configuration and secret management
 
